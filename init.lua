@@ -937,6 +937,7 @@ require('lazy').setup({
   --
   require 'custom.plugins.debug',
   require 'custom.plugins.toggleterm',
+  require 'custom.plugins.bend2',
   -- require 'kickstart.plugins.indent_line',
   -- require 'kickstart.plugins.lint',
   -- require 'kickstart.plugins.autopairs',
