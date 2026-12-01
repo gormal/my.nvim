@@ -80,7 +80,6 @@ vim.opt.scrolloff = 10
 
 -- [[ Basic Keymaps ]]
 --  See `:help vim.keymap.set()`
-vim.keymap.set('n', '.', ';', { desc = 'use > as a way to move forward', noremap = true, silent = true })
 vim.keymap.set('n', '<leader>pv', ':Ex<CR>', { desc = 'Open netrw', noremap = true, silent = true })
 -- Clear highlights on search when pressing <Esc> in normal mode
 --  See `:help hlsearch`
