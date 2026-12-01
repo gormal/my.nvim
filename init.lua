@@ -814,7 +814,7 @@ require('lazy').setup({
 
   { -- Collection of various small independent plugins/modules
     'echasnovski/mini.nvim',
-    dependencies = { 'nvim-treesitter/nvim-treesitter-textobjects' },
+    dependencies = { { 'nvim-treesitter/nvim-treesitter-textobjects', branch = 'master' } }, -- must match nvim-treesitter branch
     config = function()
       -- Better Around/Inside textobjects
       --
@@ -868,6 +868,7 @@ require('lazy').setup({
   },
   { -- Highlight, edit, and navigate code
     'nvim-treesitter/nvim-treesitter',
+    branch = 'master', -- 'main' is an incompatible rewrite; master works with this config
     build = ':TSUpdate',
     main = 'nvim-treesitter.configs', -- Sets main module to use for opts
     -- [[ Configure Treesitter ]] See `:help nvim-treesitter`
