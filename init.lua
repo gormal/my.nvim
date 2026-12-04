@@ -614,6 +614,7 @@ require('lazy').setup({
       local ensure_installed = vim.tbl_keys(servers or {})
       vim.list_extend(ensure_installed, {
         'stylua', -- Used to format Lua code
+        'tree-sitter-cli', -- Needed by nvim-treesitter (main) to build parsers
       })
       require('mason-tool-installer').setup { ensure_installed = ensure_installed }
 
@@ -826,7 +827,8 @@ require('lazy').setup({
 
   { -- Collection of various small independent plugins/modules
     'echasnovski/mini.nvim',
-    dependencies = { { 'nvim-treesitter/nvim-treesitter-textobjects', branch = 'master' } }, -- must match nvim-treesitter branch
+    -- textobjects (main branch) only provides the @function/@parameter queries used below
+    dependencies = { { 'nvim-treesitter/nvim-treesitter-textobjects', branch = 'main' } },
     config = function()
       -- Better Around/Inside textobjects
       --
@@ -834,21 +836,16 @@ require('lazy').setup({
       --  - va)  - [V]isually select [A]round [)]paren
       --  - yinq - [Y]ank [I]nside [N]ext [Q]uote
       --  - ci'  - [C]hange [I]nside [']quote
-      require('mini.ai').setup {
+      local ai = require 'mini.ai'
+      ai.setup {
         n_lines = 500,
         custom_textobjects = {
-          f = function()
-            local ts = require 'nvim-treesitter.textobjects.select'
-            ts.select_textobject '@function.outer'
-          end,
-          p = function()
-            local ts = require 'nvim-treesitter.textobjects.select'
-            ts.select_textobject '@parameter.outer' -- Select entire parameter list
-          end,
-          i = function()
-            local ts = require 'nvim-treesitter.textobjects.select'
-            ts.select_textobject '@parameter.inner' -- Select individual parameter
-          end,
+          -- af / if: function (outer / body)
+          f = ai.gen_spec.treesitter { a = '@function.outer', i = '@function.inner' },
+          -- ap / ip: parameter (with separator / without)
+          p = ai.gen_spec.treesitter { a = '@parameter.outer', i = '@parameter.inner' },
+          -- ai / ii: individual parameter
+          i = ai.gen_spec.treesitter { a = '@parameter.inner', i = '@parameter.inner' },
         },
       }
 
@@ -880,38 +877,57 @@ require('lazy').setup({
   },
   { -- Highlight, edit, and navigate code
     'nvim-treesitter/nvim-treesitter',
-    branch = 'master', -- 'main' is an incompatible rewrite; master works with this config
+    branch = 'main', -- requires Neovim 0.12+ and the tree-sitter CLI (installed via Mason)
+    lazy = false, -- main branch does not support lazy-loading
     build = ':TSUpdate',
-    main = 'nvim-treesitter.configs', -- Sets main module to use for opts
     -- [[ Configure Treesitter ]] See `:help nvim-treesitter`
-    opts = {
-      ensure_installed = { 'go', 'c_sharp', 'bash', 'c', 'diff', 'html', 'lua', 'luadoc', 'markdown', 'markdown_inline', 'query', 'vim', 'vimdoc' },
-      -- Autoinstall languages that are not installed
-      auto_install = true,
-      highlight = {
-        enable = true,
-        -- Some languages depend on vim's regex highlighting system (such as Ruby) for indent rules.
-        --  If you are experiencing weird indenting issues, add the language to
-        --  the list of additional_vim_regex_highlighting and disabled languages for indent.
-        additional_vim_regex_highlighting = { 'ruby' },
-      },
-      indent = { enable = true, disable = { 'ruby' } },
-      textobjects = {
-        select = {
-          enable = true,
-          lookahead = true, -- Automatically jump forward to the text object
-          keymaps = {
-            -- You can set up your keymaps here
-            ['af'] = '@function.outer',
-            ['if'] = '@function.inner',
-          },
-        },
-      },
-    },
+    config = function()
+      -- Make Mason's tree-sitter CLI available even before mason.nvim is set up
+      local mason_bin = vim.fn.stdpath 'data' .. '/mason/bin'
+      if not vim.env.PATH:find(mason_bin, 1, true) then
+        vim.env.PATH = mason_bin .. ':' .. vim.env.PATH
+      end
+
+      local ts = require 'nvim-treesitter'
+      ts.install { 'go', 'c_sharp', 'bash', 'c', 'diff', 'html', 'lua', 'luadoc', 'markdown', 'markdown_inline', 'query', 'vim', 'vimdoc' }
+
+      local available = {}
+      for _, lang in ipairs(ts.get_available()) do
+        available[lang] = true
+      end
+
+      vim.api.nvim_create_autocmd('FileType', {
+        group = vim.api.nvim_create_augroup('treesitter-start', { clear = true }),
+        callback = function(args)
+          local buf, ft = args.buf, args.match
+          local lang = vim.treesitter.language.get_lang(ft) or ft
+
+          local function enable()
+            if not vim.api.nvim_buf_is_valid(buf) or not pcall(vim.treesitter.start, buf, lang) then
+              return
+            end
+            -- Some languages depend on vim's regex highlighting (such as Ruby) for indent rules
+            if ft == 'ruby' then
+              vim.bo[buf].syntax = 'on'
+            else
+              vim.bo[buf].indentexpr = "v:lua.require'nvim-treesitter'.indentexpr()"
+            end
+          end
+
+          if vim.treesitter.language.add(lang) then
+            enable()
+          elseif available[lang] then
+            -- Autoinstall languages that are not installed, then enable
+            ts.install(lang):await(function()
+              vim.schedule(enable)
+            end)
+          end
+        end,
+      })
+    end,
     -- There are additional nvim-treesitter modules that you can use to interact
     -- with nvim-treesitter. You should go explore a few and see what interests you:
     --
-    --    - Incremental selection: Included, see `:help nvim-treesitter-incremental-selection-mod`
     --    - Show your current context: https://github.com/nvim-treesitter/nvim-treesitter-context
     --    - Treesitter + textobjects: https://github.com/nvim-treesitter/nvim-treesitter-textobjects
   },
