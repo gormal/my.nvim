@@ -322,7 +322,14 @@ require('lazy').setup({
         --     i = { ['<c-enter>'] = 'to_fuzzy_refine' },
         --   },
         -- },
-        -- pickers = {}
+        pickers = {
+          find_files = {
+            -- Skip hidden files/folders except anything inside .local
+            -- (hidden = true stops Telescope adding its own "skip all hidden" rule)
+            hidden = true,
+            find_command = { 'find', '.', '-type', 'f', '(', '-not', '-path', '*/.*', '-o', '-path', '*/.local/*', ')' },
+          },
+        },
         defaults = {
           -- Hide .NET build output from file search and grep
           file_ignore_patterns = { '^bin/', '/bin/', '^obj/', '/obj/' },
