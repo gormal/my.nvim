@@ -323,6 +323,10 @@ require('lazy').setup({
         --   },
         -- },
         -- pickers = {}
+        defaults = {
+          -- Hide .NET build output from file search and grep
+          file_ignore_patterns = { '^bin/', '/bin/', '^obj/', '/obj/' },
+        },
         extensions = {
           ['ui-select'] = {
             require('telescope.themes').get_dropdown(),
